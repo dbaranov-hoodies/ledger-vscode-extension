@@ -12,8 +12,10 @@ const LOCAL_TIMEOUT: Duration = Duration::from_secs(10);
 const REGISTRY_TIMEOUT: Duration = Duration::from_secs(20);
 /// Starting a container to ask `make` a question takes a few seconds at most.
 const MAKE_TIMEOUT: Duration = Duration::from_secs(30);
-/// The SDK to build with when the answer does not depend on the device.
-const ANY_SDK: &str = "/opt/stax-secure-sdk";
+/// The device to build for when the answer does not depend on the device. The SDK is the one
+/// the image points `BOLOS_SDK` to: a single `/opt/ledger-secure-sdk` for every device in recent
+/// images, which has no `.target` file, so the device has to be given.
+const ANY_TARGET: &str = "stax";
 
 /// Environment variable that tags every process of one run, so the run can be found and killed.
 pub const RUN_ID_ENV: &str = "LEDGER_RUN_ID";
@@ -270,7 +272,7 @@ pub fn run_make(spec: &RunMake) -> Command {
         .args(spec.user.args())
         .args(["-v".to_owned(), format!("{}:{APP_DIR}", spec.app_dir)])
         .args(["-w", APP_DIR, "-e"])
-        .arg(format!("BOLOS_SDK={ANY_SDK}"))
+        .arg(format!("TARGET={ANY_TARGET}"))
         .args([spec.image, "make", "-C", spec.build_directory, spec.target])
         .timeout(MAKE_TIMEOUT)
 }
@@ -463,7 +465,7 @@ mod tests {
                 "-w",
                 "/app",
                 "-e",
-                "BOLOS_SDK=/opt/stax-secure-sdk",
+                "TARGET=stax",
                 "img:latest",
                 "make",
                 "-C",

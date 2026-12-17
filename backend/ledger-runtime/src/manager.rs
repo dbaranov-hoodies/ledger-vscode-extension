@@ -1280,7 +1280,7 @@ mod tests {
         assert_eq!(
             docker.calls()[0],
             "docker run --rm --pull never --user 1000:1000 -v /home/u/app-x:/app -w /app \
-             -e 'BOLOS_SDK=/opt/stax-secure-sdk' img:latest make -C ./app listinfo"
+             -e 'TARGET=stax' img:latest make -C ./app listinfo"
         );
     }
 

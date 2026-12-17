@@ -207,12 +207,14 @@ impl From<InContainer> for Step {
     }
 }
 
-/// Runs `bash` with these arguments: the SDK to use, the directory to go to, whether to use the
-/// Python environment, and then the program. Everything is an argument, nothing is pasted into
-/// the script.
+/// Runs `bash` with these arguments: the SDK to use, the device to build for, the directory to
+/// go to, whether to use the Python environment, and then the program. Everything is an argument,
+/// nothing is pasted into the script. `TARGET` is set along with `BOLOS_SDK` because in recent
+/// images every device shares one SDK, which has no `.target` file to tell the device.
 const WRAPPER: &str = r##"
-sdk="$1"; dir="$2"; venv="$3"; shift 3
+sdk="$1"; target="$2"; dir="$3"; venv="$4"; shift 4
 if [ -n "$sdk" ]; then export BOLOS_SDK="${!sdk}"; fi
+if [ -n "$target" ]; then export TARGET="$target"; fi
 if [ "$venv" = 1 ]; then export VIRTUAL_ENV=/opt/venv PATH="/opt/venv/bin:$PATH"; fi
 cd "$dir" || exit 1
 exec "$@"
@@ -352,6 +354,10 @@ impl InContainer {
             .sdk
             .map(|device| device.sdk_env_var())
             .unwrap_or_default();
+        let target = self
+            .sdk
+            .map(|device| device.sdk_model(Language::C).to_owned())
+            .unwrap_or_default();
         let dir = self.dir.clone().unwrap_or_else(|| ".".to_owned());
         let venv = if self.venv { "1" } else { "0" };
 
@@ -359,7 +365,7 @@ impl InContainer {
             .into_iter()
             .map(str::to_owned)
             .collect();
-        script.extend([sdk, dir, venv.to_owned()]);
+        script.extend([sdk, target, dir, venv.to_owned()]);
         script.extend(self.argv.iter().cloned());
         let label = match &self.label {
             Some(label) => label.clone(),
@@ -1291,7 +1297,7 @@ mod tests {
         assert_eq!(command.args[9], WRAPPER);
         assert_eq!(
             command.args[10..],
-            ["_", "STAX_SDK", ".", "0", "make", "-C", "./", "-j"]
+            ["_", "STAX_SDK", "stax", ".", "0", "make", "-C", "./", "-j"]
         );
     }
 
@@ -1301,17 +1307,29 @@ mod tests {
         let command = step.command("c", ContainerUser::Root, &RunId::new("r").unwrap());
 
         assert_eq!(command.args[1], "-it");
-        assert_eq!(command.args[10..], ["_", "", "tests", "1", "bash"]);
+        assert_eq!(command.args[10..], ["_", "", "", "tests", "1", "bash"]);
     }
 
     /// Runs the wrapper script itself, with a fake SDK variable.
     #[cfg(unix)]
     fn run_wrapper(sdk: &str, dir: &str, venv: &str, program: &[&str]) -> (bool, String) {
+        run_wrapper_for(sdk, "", dir, venv, program)
+    }
+
+    #[cfg(unix)]
+    fn run_wrapper_for(
+        sdk: &str,
+        target: &str,
+        dir: &str,
+        venv: &str,
+        program: &[&str],
+    ) -> (bool, String) {
         let output = std::process::Command::new("bash")
-            .args(["-c", WRAPPER, "_", sdk, dir, venv])
+            .args(["-c", WRAPPER, "_", sdk, target, dir, venv])
             .args(program)
             .env("NANOX_SDK", "/opt/nanox-secure-sdk")
             .env_remove("BOLOS_SDK")
+            .env_remove("TARGET")
             .env_remove("VIRTUAL_ENV")
             .output()
             .expect("bash runs");
@@ -1337,6 +1355,21 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn the_wrapper_exports_the_device_to_build_for() {
+        let (ok, out) = run_wrapper_for(
+            "NANOX_SDK",
+            "nanox",
+            ".",
+            "0",
+            &["sh", "-c", "printf %s \"$TARGET\""],
+        );
+
+        assert!(ok);
+        assert_eq!(out, "nanox");
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn the_wrapper_sets_nothing_it_was_not_asked_to() {
         let (ok, out) = run_wrapper(
             "",
@@ -1345,12 +1378,12 @@ mod tests {
             &[
                 "sh",
                 "-c",
-                "printf '[%s][%s]' \"$BOLOS_SDK\" \"$VIRTUAL_ENV\"",
+                "printf '[%s][%s][%s]' \"$BOLOS_SDK\" \"$TARGET\" \"$VIRTUAL_ENV\"",
             ],
         );
 
         assert!(ok);
-        assert_eq!(out, "[][]");
+        assert_eq!(out, "[][][]");
     }
 
     #[cfg(unix)]
