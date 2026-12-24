@@ -389,7 +389,7 @@ pub fn plan_task(
             require(task, app, Language::C)?;
             per_device(&devices, |device| {
                 Ok(vec![
-                    make(app, Some(device), ["clean_target"]),
+                    make(app, device, ["clean_target"]),
                     c_build(app, device, options),
                 ])
             })?
@@ -397,10 +397,10 @@ pub fn plan_task(
         Task::CleanTargetBuild => {
             require(task, app, Language::C)?;
             per_device(&devices, |device| {
-                Ok(vec![make(app, Some(device), ["clean_target"])])
+                Ok(vec![make(app, device, ["clean_target"])])
             })?
         }
-        Task::CleanAllBuilds => run_once(&devices, clean_all(app)),
+        Task::CleanAllBuilds => run_once(&devices, clean_all(app, devices[0])),
         Task::UpdateRustSdk => {
             require(task, app, Language::Rust)?;
             let update = InContainer::new(["cargo", "update", "ledger_device_sdk"])
@@ -495,22 +495,14 @@ fn single_device<S: Into<Step>>(
     }])
 }
 
-fn make<'a>(
-    app: &App,
-    sdk: Option<Device>,
-    goal: impl IntoIterator<Item = &'a str>,
-) -> InContainer {
+fn make<'a>(app: &App, device: Device, goal: impl IntoIterator<Item = &'a str>) -> InContainer {
     let mut argv = vec![
         "make".to_owned(),
         "-C".to_owned(),
         app.build_directory.clone(),
     ];
     argv.extend(goal.into_iter().map(str::to_owned));
-    let step = InContainer::new(argv);
-    match sdk {
-        Some(device) => step.sdk(device),
-        None => step,
-    }
+    InContainer::new(argv).sdk(device)
 }
 
 fn build(app: &App, device: Device, options: &Options) -> Result<Vec<InContainer>, PlanError> {
@@ -540,7 +532,7 @@ fn c_build_options(options: &Options) -> Vec<String> {
 fn c_build(app: &App, device: Device, options: &Options) -> InContainer {
     let options = c_build_options(options);
     let goal = std::iter::once("-j").chain(options.iter().map(String::as_str));
-    make(app, Some(device), goal)
+    make(app, device, goal)
 }
 
 fn rust_build(app: &App, device: Device, options: &Options) -> Result<Vec<InContainer>, PlanError> {
@@ -578,9 +570,9 @@ fn rust_build(app: &App, device: Device, options: &Options) -> Result<Vec<InCont
     ])
 }
 
-fn clean_all(app: &App) -> Vec<InContainer> {
+fn clean_all(app: &App, device: Device) -> Vec<InContainer> {
     match app.language {
-        Language::C => vec![make(app, None, ["clean"])],
+        Language::C => vec![make(app, device, ["clean"])],
         Language::Rust => vec![
             InContainer::new(["cargo", "clean"]).in_dir(&app.build_directory),
             InContainer::new(["rm", "-rf", "build"]).in_dir(&app.build_directory),
@@ -935,7 +927,7 @@ mod tests {
             argvs(&c),
             [(Device::Stax, vec![vec!["make", "-C", "./", "clean"]])]
         );
-        assert_eq!(only_step(&c).sdk, None);
+        assert_eq!(only_step(&c).sdk, Some(Device::Stax));
         assert_eq!(
             argvs(&rust),
             [(

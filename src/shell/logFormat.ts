@@ -19,6 +19,7 @@ const sourceColors = new Map<string, number>([
   ["flex", 35],
   ["apex_p", 34],
   ["apex_m", 91],
+  ["apollo", 93],
   ["image", 90],
 ]);
 

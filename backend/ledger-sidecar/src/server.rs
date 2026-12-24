@@ -403,10 +403,7 @@ impl<R: Runner> Server<R> {
                 .map(|failures| failures.on_any(devices))
                 .unwrap_or_default();
             if failed.is_empty() {
-                let names: Vec<&str> = devices
-                    .iter()
-                    .map(|device| device.spec().display_name)
-                    .collect();
+                let names: Vec<&str> = devices.iter().map(|device| device.spec().label).collect();
                 Some(format!("No failed tests on {}.", names.join(", ")))
             } else {
                 selection.set_tests(tree, Some(failed));
@@ -1019,7 +1016,7 @@ impl<R: Runner> Server<R> {
                 JobOutcome::Succeeded | JobOutcome::Cancelled => None,
                 JobOutcome::Failed { step, reason } => Some(format!(
                     "{}: step {} failed: {reason}",
-                    result.device.spec().display_name,
+                    result.device.spec().label,
                     step + 1
                 )),
             })

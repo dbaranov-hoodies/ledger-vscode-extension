@@ -238,7 +238,7 @@ fn device_view(device: Device) -> DeviceView {
     let spec = device.spec();
     DeviceView {
         id: spec.name.to_owned(),
-        name: spec.display_name.to_owned(),
+        name: spec.label.to_owned(),
         short_name: spec.short_name.to_owned(),
     }
 }

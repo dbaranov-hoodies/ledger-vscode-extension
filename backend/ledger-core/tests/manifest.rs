@@ -189,6 +189,13 @@ fn devices_can_use_any_name_the_tooling_knows() {
 }
 
 #[test]
+fn apollo_is_a_known_device() {
+    let source = "[app]\nsdk = \"C\"\nbuild_directory = \"./\"\ndevices = [\"apollo\"]\n";
+
+    assert_eq!(current(source).devices, [Device::Apollo]);
+}
+
+#[test]
 fn sdk_is_case_insensitive() {
     let source = "[app]\nsdk = \"Rust\"\nbuild_directory = \"./\"\ndevices = [\"flex\"]\n";
 

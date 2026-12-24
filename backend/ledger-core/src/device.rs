@@ -13,6 +13,7 @@ pub enum Device {
     Flex,
     ApexP,
     ApexM,
+    Apollo,
 }
 
 /// Mirrors the device list of `ledgered`, Ledger's own tooling library: one canonical name per
@@ -21,8 +22,10 @@ pub enum Device {
 pub struct DeviceSpec {
     /// Canonical name: Speculos `--model`, ragger `--device`, container suffix, protocol id.
     pub name: &'static str,
-    /// Name shown in the UI and stored in the existing extension settings.
+    /// Name stored in the extension settings.
     pub display_name: &'static str,
+    /// Name shown to the user, which may be the commercial one.
+    pub label: &'static str,
     /// Two or three letters for tight places, such as a mark next to a test.
     pub short_name: &'static str,
     /// Further names accepted when reading a manifest.
@@ -46,6 +49,7 @@ impl DeviceSpec {
         Self {
             name,
             display_name,
+            label: display_name,
             short_name,
             aliases: &[],
             build_dir_name: name,
@@ -65,11 +69,18 @@ const NANO_S_PLUS: DeviceSpec = DeviceSpec {
 const NANO_X: DeviceSpec = DeviceSpec::standard("nanox", "Nano X", "NX", 0x3300_0004);
 const STAX: DeviceSpec = DeviceSpec::standard("stax", "Stax", "ST", 0x3320_0004);
 const FLEX: DeviceSpec = DeviceSpec::standard("flex", "Flex", "FX", 0x3330_0004);
-const APEX_P: DeviceSpec = DeviceSpec::standard("apex_p", "Apex p", "AP", 0x3340_0004);
+const APEX_P: DeviceSpec = DeviceSpec {
+    label: "Apex p (Nano Gen 5)",
+    ..DeviceSpec::standard("apex_p", "Apex p", "AP", 0x3340_0004)
+};
 const APEX_M: DeviceSpec = DeviceSpec::standard("apex_m", "Apex m", "AM", 0x3350_0004);
+const APOLLO: DeviceSpec = DeviceSpec {
+    label: "Apollo (Atom)",
+    ..DeviceSpec::standard("apollo", "Apollo", "AO", 0x5400_0004)
+};
 
 impl Device {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::NanoS,
         Self::NanoSPlus,
         Self::NanoX,
@@ -77,6 +88,7 @@ impl Device {
         Self::Flex,
         Self::ApexP,
         Self::ApexM,
+        Self::Apollo,
     ];
 
     pub const fn spec(self) -> &'static DeviceSpec {
@@ -88,6 +100,7 @@ impl Device {
             Self::Flex => &FLEX,
             Self::ApexP => &APEX_P,
             Self::ApexM => &APEX_M,
+            Self::Apollo => &APOLLO,
         }
     }
 
@@ -169,6 +182,7 @@ mod tests {
     #[test]
     fn other_per_device_facts_are_unique() {
         assert!(all_distinct(specs().map(|spec| spec.display_name)));
+        assert!(all_distinct(specs().map(|spec| spec.label)));
         assert!(all_distinct(specs().map(|spec| spec.short_name)));
         assert!(all_distinct(specs().map(|spec| spec.build_dir_name)));
         assert!(all_distinct(specs().map(|spec| spec.cargo_ledger_name)));
@@ -205,6 +219,20 @@ mod tests {
     }
 
     #[test]
+    fn only_apex_p_and_apollo_have_a_commercial_label() {
+        for device in Device::ALL {
+            let spec = device.spec();
+            let label = match device {
+                Device::ApexP => "Apex p (Nano Gen 5)",
+                Device::Apollo => "Apollo (Atom)",
+                _ => spec.display_name,
+            };
+            assert_eq!(spec.label, label);
+        }
+        assert_eq!(Device::from_display_name("Apollo (Atom)"), None);
+    }
+
+    #[test]
     fn only_nano_s_plus_is_spelled_differently_by_the_tools() {
         for device in Device::ALL.into_iter().filter(|d| *d != Device::NanoSPlus) {
             let spec = device.spec();
@@ -235,6 +263,7 @@ mod tests {
                 "FLEX_SDK",
                 "APEX_P_SDK",
                 "APEX_M_SDK",
+                "APOLLO_SDK",
             ]
         );
     }
@@ -253,6 +282,7 @@ mod tests {
                 0x3330_0004,
                 0x3340_0004,
                 0x3350_0004,
+                0x5400_0004,
             ]
         );
     }

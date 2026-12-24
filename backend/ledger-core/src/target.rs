@@ -71,7 +71,7 @@ impl Target {
         let names: Vec<_> = self
             .devices
             .iter()
-            .map(|device| device.spec().display_name)
+            .map(|device| device.spec().label)
             .collect();
         names.join(", ")
     }
@@ -195,7 +195,7 @@ mod tests {
         assert_eq!(Target::all(&FIVE).unwrap().label(&FIVE), "All");
         assert_eq!(
             target(&[Device::Flex, Device::ApexP]).label(&FIVE),
-            "Flex, Apex p"
+            "Flex, Apex p (Nano Gen 5)"
         );
         assert_eq!(Target::one(Device::Stax).label(&FIVE), "Stax");
     }
